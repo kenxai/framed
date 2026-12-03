@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Framed. — Practice Quizzes</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/tailwind-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+</head>
+<body data-page="quiz" class="bg-surface font-body-md text-body-md text-on-surface antialiased" style="visibility:hidden">
+<script src="js/app.js"></script>
+<div id="page-content">
+<div class="flex flex-col w-full">
+
+  <!-- Top Quiz Header & Progress Bar -->
+  <div class="w-full bg-surface-container-lowest shadow-sm px-4 sm:px-gutter-lg py-space-md">
+    <div class="max-w-7xl mx-auto flex flex-col gap-space-sm">
+      <div class="flex flex-wrap items-center justify-between gap-space-md">
+        <div class="flex flex-col">
+          <span class="font-label-caps uppercase tracking-wider text-primary font-bold">Module 04 · Optics Evaluation</span>
+          <h1 class="font-headline-sm text-on-surface font-semibold mt-0.5">Aperture &amp; Optical Mechanics</h1>
+        </div>
+        <div class="flex items-center gap-space-md">
+          <div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container text-on-surface font-telemetry-md">
+            <span class="material-symbols-outlined text-[16px] text-primary">timer</span>
+            <span id="quiz-timer" class="font-semibold">08:45</span>
+            <span class="text-on-surface-variant font-normal">rem.</span>
+          </div>
+          <button type="button" onclick="confirmExit()" class="flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+            <span class="font-body-sm font-medium">Exit Drill</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-space-md pt-space-xs">
+        <span id="q-progress-label" class="font-telemetry-sm font-medium text-on-surface whitespace-nowrap">Question 1 of 5</span>
+        <div class="relative w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+          <div id="q-progress-bar" class="absolute left-0 top-0 h-full bg-primary rounded-full transition-all duration-300" style="width: 20%;"></div>
+        </div>
+        <span id="q-progress-pct" class="font-telemetry-sm text-on-surface-variant whitespace-nowrap">20% Complete</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Quiz Grid -->
+  <div class="w-full px-4 sm:px-gutter-lg py-space-xl">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left: Question Stage -->
+      <div class="xl:col-span-8 flex flex-col gap-space-lg">
+        <div id="question-stage" class="bg-surface-container-lowest rounded-xl shadow-sm p-6 sm:p-space-xl flex flex-col gap-space-lg">
+          <div class="flex items-center justify-between">
+            <span id="q-topic" class="px-space-sm py-1 rounded bg-surface-container text-primary font-label-caps uppercase tracking-wider font-bold">EXPOSURE DYNAMICS</span>
+            <span class="font-telemetry-sm text-on-surface-variant">100 Pts</span>
+          </div>
+
+          <h2 id="q-stem" class="font-headline-sm text-on-surface font-semibold leading-snug"></h2>
+
+          <!-- Specimen Viewfinder HUD -->
+          <div class="relative w-full rounded-xl overflow-hidden bg-inverse-surface shadow-md">
+            <div class="relative h-56 sm:h-64 w-full overflow-hidden">
+              <img id="q-image" src="" alt="Specimen" class="w-full h-full object-cover opacity-85"/>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-inverse-surface/90 backdrop-blur-md px-4 py-1.5 rounded-lg text-white font-telemetry-sm flex items-center gap-4">
+                <span id="q-hud-shutter">1/60s</span><span>·</span>
+                <span id="q-hud-aperture">f/4.0</span><span>·</span>
+                <span id="q-hud-iso">ISO 200</span><span>·</span>
+                <span id="q-hud-ev" class="text-inverse-primary font-bold">-1.5 EV</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Options -->
+          <div id="quiz-options" class="flex flex-col gap-space-sm"></div>
+
+          <!-- Instructor Note (Shown after answering) -->
+          <div id="instructor-note" class="hidden rounded-xl bg-surface-container-low p-space-md gap-space-md items-start">
+            <div class="p-space-xs rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">lightbulb</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="font-label-caps uppercase tracking-wider text-primary font-bold">Field Instructor Optics Note</span>
+              <p id="q-explanation" class="font-body-sm text-on-surface-variant leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- Action Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-space-md pt-space-sm border-t border-surface-container-high">
+            <button id="flag-btn" type="button" onclick="toggleFlag()" class="flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant transition-colors">
+              <span id="flag-icon" class="material-symbols-outlined text-[18px]">bookmark_border</span>
+              <span id="flag-text" class="font-body-sm font-medium">Flag for Review</span>
+            </button>
+
+            <div class="flex items-center gap-space-sm">
+              <button type="button" onclick="prevQuestion()" class="px-space-md py-space-xs rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-body-sm font-medium">Previous</button>
+              <button id="next-btn" type="button" onclick="nextQuestion()" class="px-space-lg py-space-xs rounded-lg bg-primary text-on-primary font-body-sm font-semibold hover:bg-primary-container shadow-sm">Next Question</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Session Progress & Matrix -->
+      <div class="xl:col-span-4 flex flex-col gap-space-lg">
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg flex flex-col gap-space-md">
+          <div class="flex items-center justify-between">
+            <span class="font-label-caps uppercase text-on-surface-variant font-bold">Session Progress</span>
+            <span class="font-telemetry-sm text-primary font-semibold">Active</span>
+          </div>
+          <div class="grid grid-cols-2 gap-space-sm">
+            <div class="bg-surface-container-low p-space-md rounded-lg">
+              <span class="font-telemetry-sm text-on-surface-variant">Answered</span>
+              <div id="stat-answered" class="font-headline-sm font-bold text-on-surface mt-1">0 / 5</div>
+            </div>
+            <div class="bg-surface-container-low p-space-md rounded-lg">
+              <span class="font-telemetry-sm text-on-surface-variant">Accuracy</span>
+              <div id="stat-accuracy" class="font-headline-sm font-bold text-primary mt-1">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg flex flex-col gap-space-md">
+          <span class="font-label-caps uppercase text-on-surface-variant font-bold">Question Matrix</span>
+          <div id="question-matrix" class="grid grid-cols-5 gap-space-xs"></div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg flex flex-col gap-space-sm">
+          <div class="flex items-center gap-space-xs text-on-surface">
+            <span class="material-symbols-outlined text-[18px] text-primary">menu_book</span>
+            <span class="font-body-sm font-semibold">Key Optics Formula</span>
+          </div>
+          <div class="bg-surface-container-low p-space-sm rounded-lg font-telemetry-sm text-on-surface">
+            <code>1 / (Focal Length × Crop)</code>
+          </div>
+          <p class="font-body-sm text-on-surface-variant">Minimum handheld shutter for 85mm full-frame is 1/85s. Fast motion requires 1/500s or faster.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  let quizData = [];
+  let curIdx = 0;
+  let userAnswers = [];
+  let flagged = [];
+
+  function renderQuiz() {
+    const q = quizData[curIdx];
+    const pct = Math.round(((curIdx + 1) / quizData.length) * 100);
+    document.getElementById('q-progress-label').textContent = `Question ${curIdx + 1} of ${quizData.length}`;
+    document.getElementById('q-progress-bar').style.width = `${pct}%`;
+    document.getElementById('q-progress-pct').textContent = `${pct}% Complete`;
+
+    document.getElementById('q-topic').textContent = q.topic;
+    document.getElementById('q-stem').textContent = q.stem;
+    document.getElementById('q-image').src = q.img;
+    document.getElementById('q-hud-shutter').textContent = q.hud[0];
+    document.getElementById('q-hud-aperture').textContent = q.hud[1];
+    document.getElementById('q-hud-iso').textContent = q.hud[2];
+    document.getElementById('q-hud-ev').textContent = q.hud[3];
+    document.getElementById('q-explanation').textContent = q.exp;
+
+    const note = document.getElementById('instructor-note');
+    if (userAnswers[curIdx] !== null) {
+      note.classList.remove('hidden'); note.classList.add('flex');
+    } else {
+      note.classList.add('hidden'); note.classList.remove('flex');
+    }
+
+    const optsWrap = document.getElementById('quiz-options');
+    optsWrap.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+    q.opts.forEach((opt, i) => {
+      const answered = userAnswers[curIdx] !== null;
+      const isSelected = userAnswers[curIdx] === i;
+      const isCorrect = i === q.ans;
+      let style = 'bg-surface-container-low hover:bg-surface-container border border-transparent';
+      if (answered) {
+        if (isCorrect) style = 'bg-emerald-50 border border-emerald-500 text-emerald-900';
+        else if (isSelected) style = 'bg-red-50 border border-red-400 text-red-900';
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.disabled = answered;
+      btn.className = `w-full text-left flex items-center gap-space-md p-space-md rounded-xl transition-all ${style}`;
+      btn.innerHTML = `<span class="w-7 h-7 rounded-lg flex items-center justify-center font-telemetry-md font-bold shrink-0 ${isSelected ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface'}">${letters[i]}</span><span class="font-body-md font-medium">${opt}</span>`;
+      btn.onclick = () => { userAnswers[curIdx] = i; renderQuiz(); };
+      optsWrap.appendChild(btn);
+    });
+
+    document.getElementById('next-btn').textContent = (curIdx === quizData.length - 1) ? 'Finish Evaluation' : 'Next Question';
+    document.getElementById('flag-icon').textContent = flagged[curIdx] ? 'bookmark' : 'bookmark_border';
+    document.getElementById('flag-text').textContent = flagged[curIdx] ? 'Flagged' : 'Flag for Review';
+
+    updateStatsAndMatrix();
+  }
+
+  function updateStatsAndMatrix() {
+    const answeredCount = userAnswers.filter(a => a !== null).length;
+    const correctCount = userAnswers.filter((a, i) => a === quizData[i].ans).length;
+    document.getElementById('stat-answered').textContent = `${answeredCount} / ${quizData.length}`;
+    document.getElementById('stat-accuracy').textContent = answeredCount ? `${Math.round((correctCount / answeredCount) * 100)}%` : '0%';
+
+    const matrix = document.getElementById('question-matrix');
+    matrix.innerHTML = '';
+    quizData.forEach((_, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      let cls = 'bg-surface-container-low text-on-surface-variant';
+      if (i === curIdx) cls = 'bg-primary text-on-primary font-bold shadow-sm';
+      else if (userAnswers[i] !== null) cls = 'bg-surface-container text-on-surface font-semibold';
+      b.className = `h-9 rounded-lg font-telemetry-sm flex items-center justify-center transition-colors ${cls}`;
+      b.textContent = i + 1;
+      b.onclick = () => { curIdx = i; renderQuiz(); };
+      matrix.appendChild(b);
+    });
+  }
+
+  function nextQuestion() {
+    if (curIdx < quizData.length - 1) { curIdx++; renderQuiz(); }
+    else {
+      const score = userAnswers.filter((a, i) => a === quizData[i].ans).length;
+      sb.from('quiz_attempts').insert({ user_id: framed.user.id, score, total: quizData.length }).then(({ error }) => {
+        if (error) console.error('Could not save quiz attempt', error);
+        else framed.refreshStats();
+      });
+      openStudioModal(
+        'Evaluation Complete',
+        `You scored <strong>${score} out of ${quizData.length}</strong> (${Math.round((score / quizData.length) * 100)}%) on Aperture & Optical Mechanics.`,
+        `<button type="button" onclick="restartQuiz()" class="px-4 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">Retake</button>
+         <a href="dashboard.html" class="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Return to Dashboard</a>`
+      );
+    }
+  }
+
+  function prevQuestion() { if (curIdx > 0) { curIdx--; renderQuiz(); } }
+  function toggleFlag() { flagged[curIdx] = !flagged[curIdx]; renderQuiz(); }
+  function restartQuiz() { curIdx = 0; userAnswers.fill(null); flagged.fill(false); closeStudioModal(); renderQuiz(); }
+  function confirmExit() {
+    openStudioModal('Exit Optics Evaluation?', 'Are you sure you want to leave this drill and return to Learning Modules?',
+      `<button type="button" onclick="closeStudioModal()" class="px-4 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">Stay</button>
+       <a href="modules.html" class="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Leave Drill</a>`);
+  }
+
+  let secs = 525;
+  setInterval(() => {
+    if (secs <= 0) return;
+    secs--;
+    const m = Math.floor(secs / 60), s = secs % 60;
+    document.getElementById('quiz-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }, 1000);
+
+  framed.ready.then(async () => {
+    const { data, error } = await sb.from('quiz_questions').select('*').order('sort_order');
+    if (error || !data || !data.length) {
+      document.getElementById('question-stage').innerHTML = '<p class="text-on-surface-variant">' + (error ? 'Could not load questions: ' + framed.esc(error.message) : 'No quiz questions available yet.') + '</p>';
+      return;
+    }
+    quizData = data.map(r => ({ topic: r.topic, stem: r.stem, img: r.image_url || '', hud: r.hud, opts: r.options, ans: r.answer_index, exp: r.explanation }));
+    userAnswers = Array(quizData.length).fill(null);
+    flagged = Array(quizData.length).fill(false);
+    renderQuiz();
+  });
+</script>
+
+</div>
+</body>
+</html>

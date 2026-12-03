@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Framed. — Studio Gallery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/tailwind-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+</head>
+<body data-page="gallery" class="bg-surface font-body-md text-body-md text-on-surface antialiased" style="visibility:hidden">
+<script src="js/app.js"></script>
+<div id="page-content">
+<div class="p-space-lg lg:p-margin-desktop flex flex-col gap-space-xl max-w-7xl mx-auto w-full">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
+    <div>
+      <span class="font-telemetry-sm text-primary uppercase tracking-widest font-semibold">Exhibition Hall · Proof Sheets</span>
+      <h1 class="font-headline-lg text-on-surface font-bold tracking-tight mt-1">Studio Gallery</h1>
+    </div>
+    <label for="gallery-upload" class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-on-primary font-body-sm font-semibold hover:bg-primary-container transition-colors shadow-sm">
+      <span class="material-symbols-outlined text-[18px]">upload</span>
+      Upload Photograph
+      <input id="gallery-upload" type="file" accept="image/*" class="hidden" onchange="pickGalleryPhoto(this)"/>
+    </label>
+  </div>
+
+  <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-space-lg">
+    
+  </div>
+</div>
+
+<script>
+  let photos = [], pendingFile = null;
+
+  function photoCard(p, i) {
+    const esc = framed.esc, mine = p.user_id === framed.user.id;
+    return `<div class="bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm border ${mine ? 'border-primary/40' : 'border-surface-container-high'} group cursor-pointer" onclick="inspectPhoto(${i})">
+        <div class="aspect-[4/3] overflow-hidden bg-surface-container">
+          <img src="${esc(p.image_url)}" alt="${esc(p.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
+        </div>
+        <div class="p-4 flex items-center justify-between gap-2">
+          <span class="font-body-md font-semibold text-on-surface truncate">${esc(p.title)}</span>
+          <span class="font-telemetry-sm ${mine ? 'text-primary' : 'text-on-surface-variant'} shrink-0">${mine ? 'YOURS' : esc(p.meta)}</span>
+        </div>
+      </div>`;
+  }
+
+  function renderGallery() {
+    document.getElementById('gallery-grid').innerHTML = photos.length ? photos.map(photoCard).join('')
+      : '<p class="font-body-md text-on-surface-variant col-span-full">No photographs yet. Upload the first one!</p>';
+  }
+
+  function inspectPhoto(i) {
+    const p = photos[i], esc = framed.esc, mine = p.user_id === framed.user.id;
+    openStudioModal(p.title,
+      `<img src="${esc(p.image_url)}" class="w-full rounded-lg mb-3 max-h-72 object-cover"/><p class="font-telemetry-sm text-on-surface-variant">${esc(p.meta)}</p>`,
+      (mine ? `<button type="button" onclick="deletePhoto(${i})" class="px-4 py-2 rounded-lg bg-error text-on-error text-xs font-telemetry-sm font-semibold">Delete</button>` : '') +
+      '<button type="button" onclick="closeStudioModal()" class="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Close</button>');
+  }
+
+  function pickGalleryPhoto(input) {
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { openStudioModal('Not an image', 'Please choose a JPG, PNG or WebP image.'); return; }
+    if (f.size > 5 * 1024 * 1024) { openStudioModal('File too large', 'Please choose an image under 5 MB.'); return; }
+    pendingFile = f;
+    const inputCls = 'w-full px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary';
+    openStudioModal('Add Photograph Details',
+      `<div class="flex flex-col gap-3">
+        <label class="text-xs">Title<input id="up-title" class="${inputCls} mt-1" maxlength="80" value="${framed.esc(f.name.replace(/\.[^.]+$/, ''))}"/></label>
+        <label class="text-xs">Exposure settings (optional)<input id="up-meta" class="${inputCls} mt-1" maxlength="60" placeholder="f/2.8 · 1/125s · ISO 400"/></label>
+      </div>`,
+      `<button type="button" onclick="closeStudioModal()" class="px-4 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">Cancel</button>
+       <button type="button" id="up-go" onclick="uploadPhoto()" class="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Upload</button>`);
+  }
+
+  async function uploadPhoto() {
+    const title = document.getElementById('up-title').value.trim() || 'Untitled';
+    const meta = document.getElementById('up-meta').value.trim() || 'Uploaded to Studio Gallery';
+    document.getElementById('up-go').disabled = true;
+    document.getElementById('up-go').textContent = 'Uploading…';
+    const ext = (pendingFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = framed.user.id + '/' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('gallery').upload(path, pendingFile, { contentType: pendingFile.type });
+    if (up.error) { openStudioModal('Upload failed', framed.esc(up.error.message)); return; }
+    const url = sb.storage.from('gallery').getPublicUrl(path).data.publicUrl;
+    const ins = await sb.from('gallery_photos').insert({ user_id: framed.user.id, title, meta, image_url: url }).select().single();
+    if (ins.error) { openStudioModal('Could not save photo', framed.esc(ins.error.message)); return; }
+    photos.unshift(ins.data); renderGallery();
+    openStudioModal('Photograph Uploaded', 'Your image has been added to the Studio Gallery.');
+  }
+
+  async function deletePhoto(i) {
+    const p = photos[i];
+    const marker = '/object/public/gallery/';
+    const k = p.image_url.indexOf(marker);
+    if (k >= 0) await sb.storage.from('gallery').remove([decodeURIComponent(p.image_url.slice(k + marker.length))]);
+    const { error } = await sb.from('gallery_photos').delete().eq('id', p.id);
+    if (error) { openStudioModal('Could not delete', framed.esc(error.message)); return; }
+    photos.splice(i, 1); renderGallery(); closeStudioModal();
+  }
+
+  framed.ready.then(async () => {
+    const { data, error } = await sb.from('gallery_photos').select('*').order('created_at', { ascending: false });
+    if (error) { document.getElementById('gallery-grid').innerHTML = '<p class="text-error">Could not load gallery: ' + framed.esc(error.message) + '</p>'; return; }
+    photos = data || []; renderGallery();
+  });
+</script>
+
+</div>
+</body>
+</html>
