@@ -1,23 +1,38 @@
-/* Framed. — shared app code
- * - connects to Supabase
- * - protects pages (redirects to login.html when signed out)
- * - builds the sidebar / header / mobile nav / modal around each page
- * - loads the user's profile + progress stats
- */
+/* Framed. - shared app code */
 (function () {
   const cfg = window.FRAMED_CONFIG;
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
   window.sb = sb;
 
   const esc = (s) =>
-    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
 
-  const framed = { sb, esc, user: null, profile: null, stats: null };
+  // Current challenge — one place so the dashboard and challenge page always agree.
+  // (Step 3 moves this into a Supabase "challenges" table.)
+  const CHALLENGE = {
+    id: 'rembrandt-day-14', // keep this id so existing submissions still count
+    title: 'The 45-Degree Window Light Challenge',
+    blurb: 'Turn 45° away from a bright window so one cheek is lit and the other falls into soft shadow — the classic Rembrandt triangle.',
+    xp: 250
+  };
+
+  const framed = { sb, esc, user: null, profile: null, stats: null, CHALLENGE };
   window.framed = framed;
 
-  const page = document.body.dataset.page || 'dashboard';
+  function getActivePage() {
+    const basePage = document.body.dataset.page || 'dashboard';
+    if (basePage === 'compare' && window.location.hash === '#challenges') {
+      return 'challenges';
+    }
+    return basePage;
+  }
 
-  // ---------- Modal helpers (global, used by inline page scripts) ----------
   window.openStudioModal = function (title, bodyHtml, actionHtml) {
     document.getElementById('modal-title').textContent = title;
     document.getElementById('modal-body').innerHTML = bodyHtml;
@@ -28,11 +43,13 @@
     modal.classList.remove('hidden');
     modal.classList.add('flex');
   };
+
   window.closeStudioModal = function () {
     const modal = document.getElementById('studio-modal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
   };
+
   window.confirmLogout = function () {
     openStudioModal(
       'Sign Out of Framed.',
@@ -41,23 +58,31 @@
         '<button type="button" onclick="framed.signOut()" class="px-4 py-2 rounded-lg bg-error text-on-error text-xs font-telemetry-sm font-semibold">Sign Out</button>'
     );
   };
+
   framed.signOut = async function () {
     await sb.auth.signOut();
     location.replace('login.html');
   };
 
-  // ---------- Stats (mastery, streak, XP) ----------
-  const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+  // Calendar day in the user's LOCAL timezone (toISOString() used UTC, which
+  // split Taipei days at 8 AM and broke streaks).
+  const dayKey = (d) => {
+    const x = new Date(d);
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  };
 
   async function loadStats(uid) {
-    const [mods, prog, att] = await Promise.all([
+    const [mods, prog, att, chal] = await Promise.all([
       sb.from('modules').select('id,title,sort_order').order('sort_order'),
       sb.from('module_progress').select('module_id,percent,completed,updated_at').eq('user_id', uid),
       sb.from('quiz_attempts').select('score,total,created_at').eq('user_id', uid).order('created_at', { ascending: false }),
+      sb.from('challenge_submissions').select('challenge_id,xp_awarded,created_at').eq('user_id', uid)
     ]);
+
     const modules = mods.data || [];
     const progress = prog.data || [];
     const attempts = att.data || [];
+    const challenges = chal.data || [];
 
     const progMap = {};
     progress.forEach((p) => (progMap[p.module_id] = p));
@@ -71,8 +96,12 @@
       if (!best || a.score / a.total > best.score / best.total) best = a;
     });
 
-    // Streak: consecutive days (ending today or yesterday) with any activity
-    const days = new Set([...progress.map((p) => dayKey(p.updated_at)), ...attempts.map((a) => dayKey(a.created_at))]);
+    const days = new Set([
+      ...progress.map((p) => dayKey(p.updated_at)),
+      ...attempts.map((a) => dayKey(a.created_at)),
+      ...challenges.map((c) => dayKey(c.created_at))
+    ]);
+
     let streak = 0;
     const cur = new Date();
     if (!days.has(dayKey(cur))) cur.setDate(cur.getDate() - 1);
@@ -80,15 +109,26 @@
       streak++;
       cur.setDate(cur.getDate() - 1);
     }
+
     const weekAgo = Date.now() - 7 * 864e5;
     const velocity = progress.filter((p) => new Date(p.updated_at).getTime() > weekAgo).length;
-    const xp = doneMods * 100 + attempts.reduce((a, x) => a + x.score * 20, 0);
+    // Count each challenge once, even if duplicate rows exist from before the unique constraint.
+    const seenChallenges = new Set();
+    const challengeXp = challenges.reduce((a, c) => {
+      if (seenChallenges.has(c.challenge_id)) return a;
+      seenChallenges.add(c.challenge_id);
+      return a + (c.xp_awarded || 0);
+    }, 0);
+    // Quiz XP comes from the BEST attempt only, so retaking the quiz can't farm XP.
+    const quizXp = best ? best.score * 20 : 0;
+    const xp = doneMods * 100 + quizXp + challengeXp;
     const ranks = [[80, 'Master Printer'], [50, 'Darkroom Fellow'], [25, 'Apprentice'], [0, 'Newcomer']];
     const rank = ranks.find((r) => mastery >= r[0])[1];
 
-    framed.stats = { modules, progress, progMap, totalMods, doneMods, mastery, attempts, best, streak, velocity, xp, rank };
+    framed.stats = { modules, progress, progMap, totalMods, doneMods, mastery, attempts, best, challenges, streak, velocity, xp, rank };
     return framed.stats;
   }
+
   framed.refreshStats = async function () {
     await loadStats(framed.user.id);
     const el = document.getElementById('sidebar-mastery');
@@ -99,7 +139,6 @@
     return framed.stats;
   };
 
-  // ---------- Shell (sidebar, header, nav, modal) ----------
   const navItems = [
     ['dashboard', 'Dashboard', 'grid_view', 'dashboard.html'],
     ['modules', 'Learning Modules', 'auto_stories', 'modules.html'],
@@ -107,33 +146,49 @@
     ['compare', 'Photo Compare', 'compare', 'compare.html'],
     ['challenges', 'Daily Challenges', 'timer', 'compare.html#challenges'],
     ['gallery', 'Studio Gallery', 'collections', 'gallery.html'],
-    ['quiz', 'Practice Quizzes', 'fact_check', 'quiz.html'],
+    ['quiz', 'Practice Quizzes', 'fact_check', 'quiz.html']
   ];
+
   const mobileItems = [
     ['dashboard', 'Home', 'grid_view', 'dashboard.html'],
     ['modules', 'Modules', 'auto_stories', 'modules.html'],
     ['simulator', 'Sim', 'camera', 'simulator.html'],
     ['compare', 'Lab', 'compare', 'compare.html'],
+    ['challenges', 'Drill', 'timer', 'compare.html#challenges'],
     ['gallery', 'Gallery', 'collections', 'gallery.html'],
-    ['quiz', 'Quiz', 'fact_check', 'quiz.html'],
+    ['quiz', 'Quiz', 'fact_check', 'quiz.html']
   ];
+
+  const ACTIVE_CLS = 'bg-surface-container-lowest text-primary shadow-[0_1px_3px_rgba(17,17,19,0.04)] font-semibold';
+  const INACTIVE_CLS = 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface';
+
+  function updateNavHighlight() {
+    const active = getActivePage();
+    document.querySelectorAll('[data-nav-id]').forEach((el) => {
+      const isAct = el.dataset.navId === active;
+      el.className = `flex items-center gap-space-sm px-space-md py-space-sm rounded-lg transition-all duration-150 ${isAct ? ACTIVE_CLS : INACTIVE_CLS}`;
+    });
+    document.querySelectorAll('[data-mobile-id]').forEach((el) => {
+      const isAct = el.dataset.mobileId === active;
+      el.className = `flex flex-col items-center text-[10px] font-telemetry-sm ${isAct ? 'text-primary font-semibold' : 'text-on-surface-variant'}`;
+    });
+  }
 
   function buildShell() {
     const content = document.getElementById('page-content');
+    const active = getActivePage();
     const nav = navItems
       .map(([id, label, icon, href]) => {
-        const cls =
-          page === id
-            ? 'bg-surface-container-lowest text-primary shadow-[0_1px_3px_rgba(17,17,19,0.04)] font-semibold'
-            : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface';
-        return `<a href="${href}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg transition-all duration-150 ${cls}">
+        const cls = active === id ? ACTIVE_CLS : INACTIVE_CLS;
+        return `<a href="${href}" data-nav-id="${id}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg transition-all duration-150 ${cls}">
             <span class="material-symbols-outlined text-[20px]">${icon}</span>
             <span class="font-body-md text-body-md">${label}</span></a>`;
       })
       .join('');
+
     const mobile = mobileItems
       .map(
-        ([id, label, icon, href]) => `<a href="${href}" class="flex flex-col items-center text-[10px] font-telemetry-sm ${page === id ? 'text-primary font-semibold' : 'text-on-surface-variant'}">
+        ([id, label, icon, href]) => `<a href="${href}" data-mobile-id="${id}" class="flex flex-col items-center text-[10px] font-telemetry-sm ${active === id ? 'text-primary font-semibold' : 'text-on-surface-variant'}">
       <span class="material-symbols-outlined text-[20px]">${icon}</span>${label}</a>`
       )
       .join('');
@@ -144,7 +199,7 @@
     <div class="flex flex-col gap-space-lg">
       <a href="dashboard.html" class="flex flex-col px-space-xs py-space-xs">
         <span class="font-headline-md text-headline-md tracking-tight text-on-surface font-bold leading-none">Framed<span class="text-primary">.</span></span>
-        <span class="font-label-caps text-label-caps text-secondary uppercase tracking-widest mt-1">Optics &amp; Arts</span>
+        <span class="font-label-caps text-label-caps text-secondary uppercase tracking-widest mt-1">Optics & Arts</span>
       </a>
       <nav class="flex flex-col gap-space-xs">${nav}</nav>
     </div>
@@ -153,7 +208,7 @@
         <div class="flex items-center gap-space-sm min-w-0">
           <div id="sidebar-initial" class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed font-bold text-xs flex items-center justify-center ring-1 ring-surface-container-high shrink-0">?</div>
           <div class="flex flex-col min-w-0">
-            <span id="sidebar-name" class="font-body-sm text-body-sm font-semibold text-on-surface truncate">…</span>
+            <span id="sidebar-name" class="font-body-sm text-body-sm font-semibold text-on-surface truncate">...</span>
             <span id="sidebar-role" class="font-telemetry-sm text-telemetry-sm text-on-surface-variant truncate"></span>
           </div>
         </div>
@@ -211,18 +266,19 @@
       <div id="modal-actions" class="flex items-center justify-end gap-2 pt-2"></div>
     </div>
   </div>`;
-    // move built elements before the page content, then move content into <main>
+
     while (shell.firstChild) document.body.insertBefore(shell.firstChild, content);
     document.getElementById('main-slot').appendChild(content);
+
+    window.addEventListener('hashchange', updateNavHighlight);
   }
 
-  // ---------- Boot ----------
   framed.ready = new Promise((resolve) => {
     async function boot() {
       const { data } = await sb.auth.getSession();
       if (!data.session) {
         location.replace('login.html');
-        return; // never resolves; page stays hidden
+        return;
       }
       framed.user = data.session.user;
       buildShell();
@@ -243,9 +299,17 @@
           'Studio Notifications',
           s.streak
             ? `Your <strong>${s.streak}-day</strong> studio streak is active. You have earned <strong>${s.xp} XP</strong> so far.`
-            : 'Complete a module or quiz today to start your studio streak.'
+            : 'Complete a module, quiz, or daily challenge today to start your studio streak.'
         );
       document.body.style.visibility = 'visible';
+
+      if (window.location.hash) {
+        const target = document.querySelector(window.location.hash);
+        if (target) {
+          setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        }
+      }
+
       resolve(framed);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -2,6 +2,7 @@
 -- Framed. — Supabase setup
 -- Paste this whole file into Supabase > SQL Editor > New query > Run.
 -- Safe to run once on a fresh project.
+-- Existing project? Run the files in supabase/migrations/ instead.
 -- =====================================================================
 
 -- ---------- 1. TABLES ------------------------------------------------
@@ -64,6 +65,16 @@ create table public.gallery_photos (
   created_at  timestamptz not null default now()
 );
 
+create table public.challenge_submissions (
+  id           serial primary key,
+  user_id      uuid not null references public.profiles(id) on delete cascade,
+  challenge_id text not null default 'rembrandt-day-14',
+  xp_awarded   int  not null default 250,
+  image_url    text,
+  created_at   timestamptz not null default now(),
+  constraint challenge_submissions_one_per_user unique (user_id, challenge_id)
+);
+
 -- ---------- 2. AUTO-CREATE PROFILE ON SIGN-UP ------------------------
 -- The app passes name/role as sign-up metadata; this copies it to profiles.
 create or replace function public.handle_new_user()
@@ -91,6 +102,7 @@ alter table public.module_progress enable row level security;
 alter table public.quiz_questions  enable row level security;
 alter table public.quiz_attempts   enable row level security;
 alter table public.gallery_photos  enable row level security;
+alter table public.challenge_submissions enable row level security;
 
 -- Profiles: signed-in users can see profiles; edit only their own
 create policy "profiles readable by signed-in users" on public.profiles
@@ -124,6 +136,12 @@ create policy "gallery insert own" on public.gallery_photos
   for insert to authenticated with check (auth.uid() = user_id);
 create policy "gallery delete own" on public.gallery_photos
   for delete to authenticated using (auth.uid() = user_id);
+
+-- Challenges: users only see and add their own submissions
+create policy "own challenges select" on public.challenge_submissions
+  for select to authenticated using (auth.uid() = user_id);
+create policy "own challenges insert" on public.challenge_submissions
+  for insert to authenticated with check (auth.uid() = user_id);
 
 -- ---------- 4. STORAGE BUCKET FOR UPLOADED PHOTOS --------------------
 insert into storage.buckets (id, name, public)

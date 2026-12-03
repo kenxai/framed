@@ -139,14 +139,20 @@
 
   function openLessonModal(id) {
     const m = allModules.find(x => x.id === id), esc = framed.esc, st = statusOf(m);
+    const presetMap = { 1: 'portrait', 2: 'action', 3: 'night', 4: 'portrait', 5: 'portrait', 6: 'landscape' };
+    const preset = presetMap[m.sort_order] || 'portrait';
+
     openStudioModal(m.title,
       `<span class="inline-block px-2 py-0.5 rounded bg-surface-container font-telemetry-sm text-primary mb-3">${esc(m.tag)}</span>
-       <p class="mb-3 text-on-surface">${esc(m.notes)}</p>
-       <p class="text-xs text-on-surface-variant mb-1">Your progress: <strong>${esc(st.text)}</strong></p>
-       <p class="text-xs text-on-surface-variant">Launch the Interactive Camera Simulator to experiment with these exact optical principles in real time.</p>`,
-      `<button type="button" onclick="saveProgress(${m.id}, 25)" class="px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">+25% progress</button>
-       <button type="button" onclick="saveProgress(${m.id}, 100)" class="px-3 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Mark complete</button>
-       <a href="simulator.html" class="px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">Open Simulator</a>`);
+       <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high mb-3">
+         <span class="font-label-caps uppercase text-[10px] text-primary block mb-1">The Simple Rule</span>
+         <p class="text-sm text-on-surface leading-relaxed">${esc(m.notes)}</p>
+       </div>
+       <p class="text-xs text-on-surface-variant mb-1">Lesson status: <strong>${esc(st.text)}</strong></p>
+       <p class="text-xs text-on-surface-variant">Tap <strong>Try in Simulator</strong> below to test this exact setting on a live photo.</p>`,
+      `<button type="button" onclick="saveProgress(${m.id}, 50)" class="px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-telemetry-sm font-semibold">+50% Progress</button>
+       <button type="button" onclick="saveProgress(${m.id}, 100)" class="px-3 py-2 rounded-lg bg-primary text-on-primary text-xs font-telemetry-sm font-semibold">Mark Complete</button>
+       <a href="simulator.html?preset=${preset}" class="px-3 py-2 rounded-lg bg-inverse-surface text-on-primary text-xs font-telemetry-sm font-semibold">Try in Simulator</a>`);
   }
 
   async function saveProgress(id, add) {

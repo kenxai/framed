@@ -248,10 +248,10 @@
             <span class="bg-primary/10 text-primary font-label-caps uppercase px-2 py-0.5 rounded font-bold">24H Challenge</span>
             <span class="font-telemetry-sm text-on-surface-variant flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-primary">timer</span>08h 42m Left</span>
           </div>
-          <h3 class="font-headline-sm font-semibold text-on-surface">The Rembrandt Lighting Drill</h3>
-          <p class="font-body-sm text-on-surface-variant leading-relaxed">Sculpt light at a 45-degree incident angle to produce the signature triangular cheek catchlight.</p>
+          <h3 id="dash-challenge-title" class="font-headline-sm font-semibold text-on-surface">The 45-Degree Window Light Challenge</h3>
+          <p id="dash-challenge-blurb" class="font-body-sm text-on-surface-variant leading-relaxed">Turn 45° away from a bright window so one cheek is lit and the other falls into soft shadow.</p>
         </div>
-        <a href="compare.html#challenges" class="w-full py-space-sm px-space-md bg-primary text-on-primary font-body-sm font-semibold rounded-lg hover:bg-primary-container transition-colors shadow-sm flex items-center justify-center gap-1.5">
+        <a id="dash-challenge-btn" href="compare.html#challenges" class="w-full py-space-sm px-space-md bg-primary text-on-primary font-body-sm font-semibold rounded-lg hover:bg-primary-container transition-colors shadow-sm flex items-center justify-center gap-1.5">
           <span class="material-symbols-outlined text-[18px]">upload</span>
           <span>Submit Specimen</span>
         </a>
@@ -318,6 +318,16 @@
 <script>
   framed.ready.then(async () => {
     const s = framed.stats, $ = (id) => document.getElementById(id);
+    $('dash-challenge-title').textContent = framed.CHALLENGE.title;
+    $('dash-challenge-blurb').textContent = framed.CHALLENGE.blurb;
+
+    if ((s.challenges || []).some(c => c.challenge_id === framed.CHALLENGE.id)) {
+      const cBtn = $('dash-challenge-btn');
+      if (cBtn) {
+        cBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span><span>Challenge Completed (+' + framed.CHALLENGE.xp + ' XP)</span>';
+        cBtn.classList.replace('bg-primary', 'bg-emerald-700');
+      }
+    }
     $('dash-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short' });
     $('dash-name').textContent = framed.profile.name.split(' ')[0] + '.';
     $('dash-streak').textContent = s.streak + '-Day Studio Streak';
