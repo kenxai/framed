@@ -1,8 +1,0 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"/><title>Framed.</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js"></script>
-<script>
-  const sb = window.supabase.createClient(FRAMED_CONFIG.SUPABASE_URL, FRAMED_CONFIG.SUPABASE_KEY);
-  sb.auth.getSession().then(({ data }) => location.replace(data.session ? 'dashboard.html' : 'login.html'));
-</script></head><body></body></html>
