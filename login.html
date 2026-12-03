@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Framed. — Studio Access</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            "surface": "#faf9f5",
+            "surface-container-low": "#f4f4f0",
+            "surface-container": "#eeeeea",
+            "surface-container-high": "#e8e8e4",
+            "surface-container-lowest": "#ffffff",
+            "on-surface": "#1a1c1a",
+            "on-surface-variant": "#554336",
+            "secondary": "#5f5e60",
+            "primary": "#8d4b00",
+            "primary-container": "#b15f00",
+            "primary-fixed": "#ffdcc3",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#2f312e",
+            "inverse-primary": "#ffb77d",
+            "error": "#ba1a1a"
+          },
+          fontFamily: {
+            "sans-ui": ["Plus Jakarta Sans", "sans-serif"],
+            "mono-tech": ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-surface-container font-sans-ui text-on-surface antialiased min-h-screen flex items-center justify-center p-4 sm:p-8">
+
+  <!-- Fixed-Height Studio Auth Card -->
+  <div class="w-full max-w-5xl lg:h-[640px] bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-md overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+
+    <!-- Left Obsidian Editorial Panel -->
+    <div class="lg:col-span-5 relative min-h-[240px] lg:h-full bg-inverse-surface flex flex-col justify-between p-8 text-white overflow-hidden">
+      <div class="absolute inset-0 bg-cover bg-center opacity-50" style="background-image: url('https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1000&q=80');"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-inverse-surface via-inverse-surface/60 to-transparent"></div>
+
+      <div class="relative z-10 flex flex-col">
+        <span class="text-2xl font-bold tracking-tight leading-none">Framed<span class="text-inverse-primary">.</span></span>
+        <span class="font-mono-tech text-[10px] uppercase tracking-widest text-white/60 mt-1">Optics &amp; Arts</span>
+      </div>
+
+      <div class="relative z-10 flex flex-col gap-3 mt-10">
+        <span class="font-mono-tech text-[11px] uppercase tracking-widest text-inverse-primary">// Interactive Optics Lab</span>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
+          Master light, optics, and exposure before you press the shutter.
+        </h1>
+        <p class="text-sm text-white/75 leading-relaxed">
+          Explore camera anatomy, test exposure settings in real time, compare lighting setups, and build your proof sheet.
+        </p>
+        <div class="flex items-center gap-3 pt-2 font-mono-tech text-[11px] text-white/70">
+          <span>f/1.2 – f/22</span>
+          <span>·</span>
+          <span>1/4000s – 1s</span>
+          <span>·</span>
+          <span>ISO 50 – 12800</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Auth Form Panel -->
+    <div class="lg:col-span-7 p-6 sm:p-10 lg:px-12 lg:py-10 flex flex-col justify-between h-full">
+      <div>
+        <!-- Tab Switcher -->
+        <div class="inline-flex p-1 bg-surface-container-low border border-surface-container-high rounded-xl mb-6">
+          <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="w-36 py-2 rounded-lg text-sm font-semibold transition-all text-center">
+            Sign In
+          </button>
+          <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="w-36 py-2 rounded-lg text-sm font-semibold transition-all text-center">
+            Create Account
+          </button>
+        </div>
+
+        <div class="mb-5">
+          <h2 id="auth-heading" class="text-2xl font-bold text-on-surface tracking-tight">Welcome back to the studio.</h2>
+          <p id="auth-subtext" class="text-sm text-on-surface-variant mt-1">Sign in to continue your modules, simulator roll, and quizzes.</p>
+        </div>
+
+        <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-error text-xs sm:text-sm flex items-center gap-2" role="alert">
+          <span class="material-symbols-outlined text-base shrink-0">error</span>
+          <span id="auth-error-text"></span>
+        </div>
+        <div id="auth-info" class="hidden mb-4 p-3 rounded-xl bg-green-50 border border-green-200 text-green-800 text-xs sm:text-sm" role="status"></div>
+
+        <form id="auth-form" class="flex flex-col gap-3.5">
+          <input type="hidden" name="auth_mode" id="auth_mode" value="login"/>
+
+          <!-- Registration Fields (2-Column Compact Row) -->
+          <div id="register-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="flex flex-col gap-1">
+              <label class="font-mono-tech text-[11px] uppercase tracking-wider text-on-surface-variant">Full Name</label>
+              <input type="text" id="reg-name" name="name" placeholder="e.g. Elena Vance" class="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary"/>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-mono-tech text-[11px] uppercase tracking-wider text-on-surface-variant">Studio Role</label>
+              <select name="role" class="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary">
+                <option value="Student">Student</option>
+                <option value="Enthusiast">Photography Enthusiast</option>
+                <option value="Instructor">Instructor</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="font-mono-tech text-[11px] uppercase tracking-wider text-on-surface-variant">Email Address</label>
+            <input type="email" name="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary"/>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="font-mono-tech text-[11px] uppercase tracking-wider text-on-surface-variant">Password</label>
+            <input type="password" name="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-surface-container-high text-sm text-on-surface focus:outline-none focus:border-primary"/>
+          </div>
+
+          <button type="submit" id="auth-submit" class="mt-2 w-full py-3 px-6 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-colors shadow-sm flex items-center justify-center gap-2">
+            <span id="auth-submit-text">Enter Studio</span>
+            <span class="material-symbols-outlined text-lg">arrow_forward</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-surface-container-high text-xs text-secondary">
+        <span class="font-mono-tech uppercase text-[10px] text-on-surface-variant block">New here?</span>
+        Choose <strong>Create Account</strong> above. Your progress and photos are saved to your account on every device.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchAuthTab(mode) {
+      const loginBtn = document.getElementById('tab-login');
+      const regBtn = document.getElementById('tab-register');
+      const regFields = document.getElementById('register-fields');
+      const regName = document.getElementById('reg-name');
+      const modeInput = document.getElementById('auth_mode');
+      const heading = document.getElementById('auth-heading');
+      const subtext = document.getElementById('auth-subtext');
+      const submitText = document.getElementById('auth-submit-text');
+
+      modeInput.value = mode;
+      if (mode === 'register') {
+        regBtn.className = 'w-36 py-2 rounded-lg text-sm font-semibold bg-surface-container-lowest text-primary shadow-sm transition-all text-center';
+        loginBtn.className = 'w-36 py-2 rounded-lg text-sm font-medium text-on-surface-variant hover:text-on-surface transition-all text-center';
+        regFields.classList.remove('hidden');
+        regFields.classList.add('grid');
+        regName.required = true;
+        heading.textContent = 'Join Framed. Studio.';
+        subtext.textContent = 'Create your profile to track modules, challenges, and quiz mastery.';
+        submitText.textContent = 'Create Studio Account';
+      } else {
+        loginBtn.className = 'w-36 py-2 rounded-lg text-sm font-semibold bg-surface-container-lowest text-primary shadow-sm transition-all text-center';
+        regBtn.className = 'w-36 py-2 rounded-lg text-sm font-medium text-on-surface-variant hover:text-on-surface transition-all text-center';
+        regFields.classList.add('hidden');
+        regFields.classList.remove('grid');
+        regName.required = false;
+        heading.textContent = 'Welcome back to the studio.';
+        subtext.textContent = 'Sign in to continue your modules, simulator roll, and quizzes.';
+        submitText.textContent = 'Enter Studio';
+      }
+    }
+
+    const showError = (msg) => {
+      document.getElementById('auth-info').classList.add('hidden');
+      document.getElementById('auth-error-text').textContent = msg;
+      document.getElementById('auth-error').classList.remove('hidden');
+      document.getElementById('auth-error').classList.add('flex');
+    };
+    const showInfo = (msg) => {
+      document.getElementById('auth-error').classList.add('hidden');
+      document.getElementById('auth-error').classList.remove('flex');
+      const el = document.getElementById('auth-info');
+      el.textContent = msg; el.classList.remove('hidden');
+    };
+
+    const sb = window.supabase.createClient(FRAMED_CONFIG.SUPABASE_URL, FRAMED_CONFIG.SUPABASE_KEY);
+
+    // already signed in? go straight to the dashboard
+    sb.auth.getSession().then(({ data }) => { if (data.session) location.replace('dashboard.html'); });
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const mode = f.auth_mode.value;
+      const email = f.email.value.trim().toLowerCase();
+      const password = f.password.value;
+      const btn = document.getElementById('auth-submit');
+      const label = document.getElementById('auth-submit-text');
+      const old = label.textContent;
+      btn.disabled = true; label.textContent = 'Please wait…';
+      try {
+        if (mode === 'register') {
+          const name = f.name.value.trim();
+          if (!name) { showError('Please enter your full name.'); return; }
+          if (password.length < 6) { showError('Password must be at least 6 characters.'); return; }
+          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name, role: f.role.value } } });
+          if (error) { showError(error.message); return; }
+          if (data.session) { location.replace('dashboard.html'); return; }
+          showInfo('Account created. Check your email to confirm it, then sign in.');
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) { showError(error.message === 'Invalid login credentials' ? 'Invalid email or password.' : error.message); return; }
+          location.replace('dashboard.html');
+        }
+      } catch (err) {
+        showError('Could not reach the server. Check your internet connection.');
+      } finally {
+        btn.disabled = false; label.textContent = old;
+      }
+    });
+
+    switchAuthTab('login');
+  </script>
+</body>
+</html>
